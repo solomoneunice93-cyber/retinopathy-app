@@ -1,7 +1,8 @@
 import os
-import io#Python’s built-in Input/Output module for generating in-memory byte buffers
+import io  # Python's built-in Input/Output module for generating in-memory byte buffers
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torchvision import models, transforms
 from PIL import Image
 import streamlit as st
@@ -13,311 +14,308 @@ import gdown
 import cv2
 from datetime import datetime
 from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
 
---- TEAM DETAILS ---
+# --- TEAM DETAILS ---
 TEAM_NAME = "ML--5th Floor--Group 3"
 SUBMISSION_DATE = "Sept 8, 2026"
 PROJECT_MODEL = "CNN and Deep Learning"
 
---- PAGE CONFIGURATION & MEDICAL STYLING (BLUE THEME) ---
+# --- PAGE CONFIGURATION & MEDICAL STYLING (BLUE THEME) ---
 st.set_page_config(
-page_title="Diabetic Retinopathy Clinical Portal",
-page_icon="👁️",
-layout="wide"
+    page_title="Diabetic Retinopathy Clinical Portal",
+    page_icon="👁️",
+    layout="wide"
 )
 
-Custom Clinical CSS Theme - Medical Blue Palette
+# Custom Clinical CSS Theme - Medical Blue Palette
 st.markdown("""
 <style>
 /* Faint Blue Main Background */
 .stApp {
-background-color: #F0F9FF;
+    background-color: #F0F9FF;
 }
 
 /* Deep Blue Header Box */
 .header-box {
-background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
-padding: 24px;
-border-radius: 12px;
-color: white;
-margin-bottom: 25px;
-box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+    padding: 24px;
+    border-radius: 12px;
+    color: white;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .main-title {
-font-size: 2.2rem;
-font-weight: 700;
-color: #FFFFFF;
-margin-bottom: 0.2rem;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    margin-bottom: 0.2rem;
 }
 
 .subtitle {
-font-size: 1rem;
-color: #BFDBFE;
-margin-bottom: 0.8rem;
+    font-size: 1rem;
+    color: #BFDBFE;
+    margin-bottom: 0.8rem;
 }
 
 .team-meta {
-font-size: 0.85rem;
-color: #E0F2FE;
-border-top: 1px solid rgba(255,255,255,0.2);
-padding-top: 8px;
+    font-size: 0.85rem;
+    color: #E0F2FE;
+    border-top: 1px solid rgba(255,255,255,0.2);
+    padding-top: 8px;
 }
 
 /* Medical Cards with Blue Accents */
 .med-card {
-background-color: #FFFFFF;
-border: 1px solid #BFDBFE;
-border-top: 4px solid #2563EB;
-padding: 20px;
-border-radius: 10px;
-box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-margin-bottom: 20px;
+    background-color: #FFFFFF;
+    border: 1px solid #BFDBFE;
+    border-top: 4px solid #2563EB;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    margin-bottom: 20px;
 }
 
 .alert-normal {
-background-color: #D1FAE5;
-color: #065F46;
-border-left: 6px solid #10B981;
-padding: 16px;
-border-radius: 8px;
-font-weight: 600;
-margin-top: 10px;
+    background-color: #D1FAE5;
+    color: #065F46;
+    border-left: 6px solid #10B981;
+    padding: 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    margin-top: 10px;
 }
 
 .alert-stage1 {
-background-color: #FEF3C7;
-color: #92400E;
-border-left: 6px solid #F59E0B;
-padding: 16px;
-border-radius: 8px;
-font-weight: 600;
-margin-top: 10px;
+    background-color: #FEF3C7;
+    color: #92400E;
+    border-left: 6px solid #F59E0B;
+    padding: 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    margin-top: 10px;
 }
 
 .alert-stage2 {
-background-color: #FEE2E2;
-color: #991B1B;
-border-left: 6px solid #F87171;
-padding: 16px;
-border-radius: 8px;
-font-weight: 600;
-margin-top: 10px;
+    background-color: #FEE2E2;
+    color: #991B1B;
+    border-left: 6px solid #F87171;
+    padding: 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    margin-top: 10px;
 }
 
 .alert-stage3 {
-background-color: #7F1D1D;
-color: #FFFFFF;
-border-left: 6px solid #DC2626;
-padding: 16px;
-border-radius: 8px;
-font-weight: 700;
-margin-top: 10px;
+    background-color: #7F1D1D;
+    color: #FFFFFF;
+    border-left: 6px solid #DC2626;
+    padding: 16px;
+    border-radius: 8px;
+    font-weight: 700;
+    margin-top: 10px;
 }
 
 /* Soft Blue Sidebar */
 [data-testid="stSidebar"] {
-background-color: #E0F2FE;
-border-right: 1px solid #BFDBFE;
+    background-color: #E0F2FE;
+    border-right: 1px solid #BFDBFE;
 }
 </style>
 """, unsafe_allow_html=True)
 
-Header Banner
+# Header Banner
 st.markdown(f"""
 <div class="header-box">
-<div class="main-title">👁️ Clinical Decision Support Portal</div>
-<div class="subtitle">Automated Diagnostic Assessment & Microvascular Evaluation | Ophthalmology AI Support</div>
-<div class="team-meta">
-<strong>Developed by:</strong> {TEAM_NAME} |
-<strong>Submission Date:</strong> {SUBMISSION_DATE} |
-<strong>Model Architecture:</strong> {PROJECT_MODEL}
-</div>
+    <div class="main-title">👁️ Clinical Decision Support Portal</div>
+    <div class="subtitle">Automated Diagnostic Assessment & Microvascular Evaluation | Ophthalmology AI Support</div>
+    <div class="team-meta">
+        <strong>Developed by:</strong> {TEAM_NAME} |
+        <strong>Submission Date:</strong> {SUBMISSION_DATE} |
+        <strong>Model Architecture:</strong> {PROJECT_MODEL}
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
---- INITIALIZE SESSION STATE FOR HISTORIC & EVALUATION DATA ---
+# --- INITIALIZE SESSION STATE FOR HISTORIC & EVALUATION DATA ---
 if 'evaluation_data' not in st.session_state:
-# Matches exact Colab Test Matrix: 110 TP, 3 FN, 2 FP, 116 TN
-y_true_base = [1]*113 + [0]*118
-y_pred_base = [1]*110 + [0]*3 + [1]*2 + [0]*116
-st.session_state.evaluation_data = {
-'y_true': y_true_base,
-'y_pred': y_pred_base
-}
+    # Matches exact Colab Test Matrix: 110 TP, 3 FN, 2 FP, 116 TN
+    y_true_base = [1]*113 + [0]*118
+    y_pred_base = [1]*110 + [0]*3 + [1]*2 + [0]*116
+    st.session_state.evaluation_data = {
+        'y_true': y_true_base,
+        'y_pred': y_pred_base
+    }
 
 if 'history' not in st.session_state:
-st.session_state.history = pd.DataFrame(columns=['Filename', 'Predicted', 'Ground Truth', 'Confidence', 'Timestamp'])
+    st.session_state.history = pd.DataFrame(
+        columns=['Filename', 'Predicted', 'Ground Truth', 'Confidence', 'Timestamp']
+    )
 
 if 'patient_docs' not in st.session_state:
-st.session_state.patient_docs = []
+    st.session_state.patient_docs = []
 
---- AUTOMATIC MODEL DOWNLOAD & GRAD-CAM CAPABLE RESNET ---
+# --- AUTOMATIC MODEL DOWNLOAD & GRAD-CAM CAPABLE RESNET ---
 MODEL_FILE_ID = '1liKVBcah0zt-Yku3wIKJ20_idwwcEmh0'
 MODEL_PATH = "diabetic_retinopathy_resnet18.pth"
 
 @st.cache_resource
 def load_medical_model():
-if not os.path.exists(MODEL_PATH):
-url = f'https://drive.google.com/uc?id={MODEL_FILE_ID}'
-gdown.download(url, MODEL_PATH, quiet=False)
+    if not os.path.exists(MODEL_PATH):
+        url = f'https://google.com{MODEL_FILE_ID}'
+        gdown.download(url, MODEL_PATH, quiet=False)
 
-model = models.resnet18()
-num_ftrs = model.fc.in_features
-model.fc = nn.Sequential(
-nn.Linear(num_ftrs, 256),
-nn.ReLU(),
-nn.Dropout(0.4),
-nn.Linear(256, 2)
-)
-model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device('cpu')))
-model.eval()
-return model
+    model = models.resnet18()
+    num_ftrs = model.fc.in_features
+    model.fc = nn.Sequential(
+        nn.Linear(num_ftrs, 256),
+        nn.ReLU(),
+        nn.Dropout(0.4),
+        nn.Linear(256, 2)
+    )
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device('cpu')))
+    model.eval()
+    return model
 
 try:
-model = load_medical_model()
+    model = load_medical_model()
 except Exception as e:
-st.error("⚠️ Model Loading Error: Unable to fetch model weights from Google Drive.")
+    st.error(f"⚠️ Model Loading Error: Unable to fetch model weights from Google Drive. Details: {e}")
+    st.stop()
 
---- GRAD-CAM GENERATOR FUNCTION ---
+# --- GRAD-CAM GENERATOR FUNCTION ---
 def generate_gradcam(input_tensor, model, original_image):
-gradients = []
-activations = []
+    gradients = []
+    activations = []
 
-def backward_hook(module, grad_input, grad_output):
-gradients.append(grad_output[0])
+    def backward_hook(module, grad_input, grad_output):
+        gradients.append(grad_output[0])
 
-def forward_hook(module, input, output):
-activations.append(output)
+    def forward_hook(module, input, output):
+        activations.append(output)
 
-target_layer = model.layer4[1].conv2
-h1 = target_layer.register_forward_hook(forward_hook)
-h2 = target_layer.register_full_backward_hook(backward_hook)
+    target_layer = model.layer4[1].conv2
+    h1 = target_layer.register_forward_hook(forward_hook)
+    h2 = target_layer.register_full_backward_hook(backward_hook)
 
-output = model(input_tensor)
-_, target_class = output.max(1)
+    # Ensure gradients are tracked for Grad-CAM
+    grad_tensor = input_tensor.clone().detach().requires_grad_(True)
+    output = model(grad_tensor)
+    _, target_class = output.max(1)
 
-model.zero_grad()
-output[0, target_class].backward()
+    model.zero_grad()
+    output[0, target_class].backward()
 
-h1.remove()
-h2.remove()
+    h1.remove()
+    h2.remove()
 
-pooled_gradients = torch.mean(gradients[0], dim=[0, 2, 3])
-activation = activations[0][0]
-for i in range(activation.size(0)):
-activation[i, :, :] *= pooled_gradients[i]
+    pooled_gradients = torch.mean(gradients[0], dim=[0, 2, 3])
+    activation = activations[0][0].clone()
+    for i in range(activation.size(0)):
+        activation[i, :, :] *= pooled_gradients[i]
 
-heatmap = torch.mean(activation, dim=0).squeeze().detach().cpu().numpy()
-heatmap = np.maximum(heatmap, 0)
-if np.max(heatmap) > 0:
-heatmap /= np.max(heatmap)
+    heatmap = torch.mean(activation, dim=0).squeeze().detach().cpu().numpy()
+    heatmap = np.maximum(heatmap, 0)
+    if np.max(heatmap) > 0:
+        heatmap /= np.max(heatmap)
 
-orig_np = np.array(original_image.resize((128, 128)))
-heatmap_resized = cv2.resize(heatmap, (128, 128))
-heatmap_colored = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
-heatmap_colored = cv2.cvtColor(heatmap_colored, cv2.COLOR_BGR2RGB)
+    orig_np = np.array(original_image.resize((128, 128)))
+    heatmap_resized = cv2.resize(heatmap, (128, 128))
+    heatmap_colored = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
+    heatmap_colored = cv2.cvtColor(heatmap_colored, cv2.COLOR_BGR2RGB)
 
-overlay = cv2.addWeighted(orig_np, 0.6, heatmap_colored, 0.4, 0)
-return Image.fromarray(overlay)
+    overlay = cv2.addWeighted(orig_np, 0.6, heatmap_colored, 0.4, 0)
+    return Image.fromarray(overlay)
 
---- PDF REPORT GENERATOR ---
+# --- PDF REPORT GENERATOR ---
 def create_pdf_report(filename, stage_name, diseased_prob, guidelines):
-buffer = io.BytesIO()
-doc = SimpleDocTemplate(buffer, pagesize=letter)
-styles = getSampleStyleSheet()
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter)
+    styles = getSampleStyleSheet()
 
-title_style = ParagraphStyle(
-'TitleStyle',
-parent=styles['Heading1'],
-fontSize=18,
-textColor='#1E3A8A',
-spaceAfter=12
-)
+    title_style = ParagraphStyle(
+        'TitleStyle',
+        parent=styles['Heading1'],
+        fontSize=18,
+        textColor=colors.HexColor('#1E3A8A'),
+        spaceAfter=12
+    )
 
-body_style = ParagraphStyle(
-'BodyStyle',
-parent=styles['Normal'],
-fontSize=10,
-leading=14,
-spaceAfter=8
-)
+    body_style = ParagraphStyle(
+        'BodyStyle',
+        parent=styles['Normal'],
+        fontSize=10,
+        leading=14,
+        spaceAfter=8
+    )
 
-story = [
-Paragraph("Diabetic Retinopathy Diagnostic Assessment Report", title_style),
-Paragraph(f"<b>Date:</b> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", body_style),
-Paragraph(f"<b>File Processed:</b> {filename}", body_style),
-Paragraph(f"<b>Team / Author:</b> {TEAM_NAME}", body_style),
-Spacer(1, 12),
-Paragraph(f"<b>Diagnostic Finding:</b> {stage_name}", body_style),
-Paragraph(f"<b>DR Probability Score:</b> {diseased_prob*100:.2f}%", body_style),
-Spacer(1, 12),
-Paragraph("<b>Clinical Guidelines & Protocol Recommendations:</b>", body_style),
-Paragraph(guidelines.replace('\n', '<br/>'), body_style),
-Spacer(1, 12),
-Paragraph("<i>Disclaimer: Generated for screening support. Consult a licensed ophthalmologist for official diagnosis.</i>", body_style)
- ]
-doc.build(story)
-buffer.seek(0)
-return buffer
+    story = [
+        Paragraph("Diabetic Retinopathy Diagnostic Assessment Report", title_style),
+        Paragraph(f"<b>Date:</b> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", body_style),
+        Paragraph(f"<b>File Processed:</b> {filename}", body_style),
+        Paragraph(f"<b>Team / Author:</b> {TEAM_NAME}", body_style),
+        Spacer(1, 12),
+        Paragraph(f"<b>Diagnostic Finding:</b> {stage_name}", body_style),
+        Paragraph(f"<b>DR Probability Score:</b> {diseased_prob*100:.2f}%", body_style),
+        Spacer(1, 12),
+        Paragraph("<b>Clinical Guidelines & Protocol Recommendations:</b>", body_style),
+        Paragraph(guidelines.replace('\n', '<br/>'), body_style),
+        Spacer(1, 12),
+        Paragraph("<i>Disclaimer: Generated for screening support. Consult a licensed ophthalmologist for official diagnosis.</i>", body_style)
+    ]
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
 
---- MEDICAL TRANSFORMS & STAGED CLINICAL GUIDELINES ---
+# --- MEDICAL TRANSFORMS & STAGED CLINICAL GUIDELINES ---
 predict_transform = transforms.Compose([
-transforms.Resize((128, 128)),
-transforms.ToTensor(),
-transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+    transforms.Resize((128, 128)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
 
 def evaluate_severity(diseased_prob):
-if diseased_prob < 0.40:
-stage_name = "Normal (Healthy Retina)"
-alert_class = "alert-normal"
-guidelines = (
-"✅ CLINICAL STATUS: ROUTINE FOLLOW-UP\n\n"
-"🩺 Preventative Care Guidelines:\n"
-"• Screening: Schedule annual comprehensive dilated eye examinations.\n"
-"• Glycemic Control: Continue routine HbA1c and blood pressure monitoring.\n"
-"• Lifestyle Maintenance: Maintain a balanced dietary plan and regular physical activity.\n\n"
-"⚠️ Disclaimer: General screening output. Regular dilated eye exams remain required."
+    if diseased_prob < 0.25:
+        return (
+            "No Apparent Retinopathy (Normal)",
+            "alert-normal",
+            "• Routine annual retinal screening recommended.\n• Maintain optimal glycemic (HbA1c) and blood pressure control."
+        )
+    elif diseased_prob < 0.55:
+        return (
+            "Stage 1: Mild Non-Proliferative DR (NPDR)",
+            "alert-stage1",
+            "• Repeat dilated fundus examination in 6–12 months.\n• Monitor for microaneurysms and optimize metabolic control."
+        )
+    elif diseased_prob < 0.80:
+        return (
+            "Stage 2: Moderate / Severe NPDR",
+            "alert-stage2",
+            "• Refer to an ophthalmologist within 1–3 months.\n• Evaluate for diabetic macular edema (DME) via OCT imaging."
+        )
+    else:
+        return (
+            "Stage 3: High-Risk / Proliferative DR (PDR)",
+            "alert-stage3",
+            "• URGENT ophthalmology referral (within 1–2 weeks).\n• Evaluate for neovascularization or vitreous hemorrhage; consider laser photocoagulation or anti-VEGF therapy."
+        )
+
+# --- SIDEBAR NAVIGATION ---
+st.sidebar.title("🩺 Clinical Navigation")
+page = st.sidebar.radio(
+    "Select Module",
+    ["Retinal Image Screening", "Model Performance & Analytics", "Screening History"]
 )
-elif 0.40 <= diseased_prob < 0.60:
-stage_name = "Stage 1: Mild Diabetic Retinopathy"
-alert_class = "alert-stage1"
-guidelines = (
-"🟡 CLINICAL STATUS: STAGE 1 - MILD DR (MONITORING REQUIRED)\n\n"
-"💊 Non-Pharmacological & Monitoring Guidelines:\n"
-"• Strict Glycemic Control: Optimize blood glucose levels to reduce progression risk (target HbA1c < 7.0%).\n"
-"• Systemic Monitoring: Regulate blood pressure and lipid profile closely.\n"
-"• Re-evaluation: Schedule a follow-up dilated fundus exam within 6 to 12 months.\n"
-"• Patient Education: Instruct patient on recognizing early visual disturbance signs.\n\n"
-"🚨 Disclaimer: Consult a licensed ophthalmologist for clinical evaluation."
-)
-elif 0.60 <= diseased_prob < 0.75:
-stage_name = "Stage 2: Intermediate Diabetic Retinopathy"
-alert_class = "alert-stage2"
-guidelines = (
-"🔴 CLINICAL STATUS: STAGE 2 - INTERMEDIATE DR (CLINICAL INTERVENTION RECOMMENDED)\n\n"
-"🩺 Intermediate Management Protocols:\n"
-"• Specialty Referral: Prompt referral to a retinal specialist for comprehensive evaluation.\n"
-"• Diagnostic Imaging: Consider Optical Coherence Tomography (OCT) to screen for macular edema.\n"
-"• Aggressive Risk Control: Strict BP control (< 130/80 mmHg) and lipid-lowering therapy.\n"
-"• Follow-Up Schedule: Repeat clinical retinal evaluation within 3 to 6 months.\n\n"
-"🚨 Disclaimer: Requires clinical correlation and professional ophthalmic assessment."
-)
-else:
-stage_name = "Stage 3: Severe Diabetic Retinopathy"
-alert_class = "alert-stage3"
-guidelines = (
-"🚨 CLINICAL STATUS: STAGE 3 - SEVERE DR (URGENT MEDICAL & PHARMACOLOGICAL ACTION)\n\n"
-"💊 Urgent Pharmacological & Therapeutic Interventions:\n"
-"• Ocular Pharmacotherapy: Evaluation for intravitreal Anti-VEGF therapy (e.g., Ranibizumab, Aflibercept) or intravitreal corticosteroids.\n"
-"• Advanced Procedures: Immediate evaluation for Panretinal Photocoagulation (PRP) laser therapy or surgical vitrectomy if hemorrhages occur.\n"
-"• Urgent Referral: High-priority appointment with an ophthalmologist/retinal surgeon within 1-2 weeks.\n"
-"• Strict Medical Management: Immediate multidisciplinary care with endocrinology for glycemic stabilization.\n\n"
-"🚨 Critical Disclaimer: High risk of vision loss. Immediate specialist management required."
+
+# --- PAGE 1: RETINAL IMAGE SCREENING ---
+if page == "Retinal Image Screening":
+    st.markdown('<div class="med-card"><h3>🔬 Fundus Scan Upload & AI Evaluation</h3><p>Upload a high-resolution retinal fundus image (JPG, JPEG, PNG) for automated Diabetic Retinopathy screening and Grad-CAM lesion localization.</p></div>', unsafe_allow_html=True)
+
+t required."
 )
 
 return stage_name, alert_class, guidelines
